@@ -36,11 +36,27 @@ func ContainerExtensionInstalled() bool {
 // firefoxExtensionGlobs returns the per-OS globs that match every Firefox
 // profile's extensions.json.
 func firefoxExtensionGlobs() []string {
+	home := paths.HomeDir()
 	switch runtime.GOOS {
 	case "darwin":
-		return []string{filepath.Join(paths.HomeDir(), "Library", "Application Support", "Firefox", "Profiles", "*", "extensions.json")}
+		return []string{filepath.Join(home, "Library", "Application Support", "Firefox", "Profiles", "*", "extensions.json")}
 	default:
-		return []string{filepath.Join(paths.HomeDir(), ".mozilla", "firefox", "*", "extensions.json")}
+		// Linux Firefox keeps profiles in different roots depending on how it
+		// was packaged: classic ~/.mozilla, snap (Ubuntu's default), flatpak,
+		// and the XDG ~/.config/mozilla location used by newer releases.
+		roots := [][]string{
+			{".mozilla", "firefox"},
+			{"snap", "firefox", "common", ".mozilla", "firefox"},
+			{".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"},
+			{".config", "mozilla", "firefox"},
+		}
+		globs := make([]string, 0, len(roots))
+		for _, r := range roots {
+			parts := append([]string{home}, r...)
+			parts = append(parts, "*", "extensions.json")
+			globs = append(globs, filepath.Join(parts...))
+		}
+		return globs
 	}
 }
 

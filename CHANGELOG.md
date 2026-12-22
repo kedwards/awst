@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`awst console` detects the awst Containers extension in snap and flatpak
+  Firefox.** Detection only scanned `~/.mozilla/firefox`, so on Ubuntu (snap
+  Firefox) the extension was never found and the console opened a plain tab,
+  making a second account fail with AWS's "you must first log out" error. It
+  now also checks `~/snap/firefox/common/.mozilla/firefox`,
+  `~/.var/app/org.mozilla.firefox/.mozilla/firefox`, and
+  `~/.config/mozilla/firefox`.
+
 ## [3.16.1] - 2026-11-27
 
 ### Fixed

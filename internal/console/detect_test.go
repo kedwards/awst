@@ -3,6 +3,7 @@ package console
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -66,6 +67,36 @@ func TestExtensionInFile(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := extensionInFile(writeExt(t, tc.body)); got != tc.want {
 				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// Firefox on Linux is often packaged as a snap or flatpak, which keep profiles
+// outside ~/.mozilla. Detection must find the extension in those locations too.
+func TestContainerExtensionInstalled_LinuxPackagedProfiles(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("linux-only profile locations")
+	}
+	body := `{"addons":[{"active":true,"id":"awst-containers@kedwards.github.io"}]}`
+	for _, rel := range []string{
+		".mozilla/firefox/abc.default",
+		"snap/firefox/common/.mozilla/firefox/abc.default",
+		".var/app/org.mozilla.firefox/.mozilla/firefox/abc.default",
+		".config/mozilla/firefox/abc.default",
+	} {
+		t.Run(rel, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			dir := filepath.Join(home, rel)
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "extensions.json"), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if !ContainerExtensionInstalled() {
+				t.Fatalf("extension under ~/%s not detected", rel)
 			}
 		})
 	}
