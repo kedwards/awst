@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.16.2] - 2026-12-21
+
 ### Fixed
 
 - **`awst console` detects the awst Containers extension in snap and flatpak
