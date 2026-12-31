@@ -40,6 +40,29 @@ tasks:
       - test
       - acceptance
 
+  rust:build:
+    desc: Build the Rust port (debug) to rust/target/debug/awst
+    dir: rust
+    cmds:
+      - cargo build --locked
+
+  rust:check:
+    desc: Format check, clippy and tests for the Rust port
+    dir: rust
+    cmds:
+      - cargo fmt --check
+      - cargo clippy --locked --all-targets -- -D warnings
+      - cargo test --locked
+
+  rust:acceptance:
+    desc: 'Run acceptance scripts against the Rust port, e.g. task rust:acceptance -- creds'
+    deps: [rust:build]
+    env:
+      BIN: rust/target/debug/awst
+    cmds:
+      - for: { var: CLI_ARGS }
+        cmd: bash test/acceptance/{{.ITEM}}.sh
+
   ext:build:
     desc: Build (and lint) the awst Containers Firefox extension into ./dist
     cmds:

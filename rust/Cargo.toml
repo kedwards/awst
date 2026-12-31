@@ -1,0 +1,16 @@
+[package]
+name = "awst"
+version = "0.0.0"
+edition = "2024"
+description = "AWS toolkit (Rust port, in progress)"
+publish = false
+
+[dependencies]
+
+# The plan's ground rules, enforced by the compiler and clippy.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "warn"
+dbg_macro = "warn"
