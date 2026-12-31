@@ -60,7 +60,7 @@ func FormatExports(profile string, c Credentials, shell Shell) string {
 		case ShellFish:
 			fmt.Fprintf(&b, "set -gx %s %s\n", kv[0], fishQuote(kv[1]))
 		default:
-			fmt.Fprintf(&b, "export %s=%q\n", kv[0], kv[1])
+			fmt.Fprintf(&b, "export %s=%s\n", kv[0], posixQuote(kv[1]))
 		}
 	}
 	return b.String()
@@ -94,15 +94,31 @@ func FormatUnset(shell Shell) string {
 	return "unset " + strings.Join(awstEnvVars, " ") + "\n"
 }
 
-// psQuote single-quotes a value for PowerShell. Single quotes are literal
-// (no interpolation, so a '$' in a token is safe); an embedded single quote
-// is escaped by doubling it.
-func psQuote(v string) string {
-	return "'" + strings.ReplaceAll(v, "'", "''") + "'"
+var (
+	posixEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`")
+	fishEscaper  = strings.NewReplacer(`\`, `\\`, `'`, `\'`)
+	psEscaper    = strings.NewReplacer("'", "''",
+		"\u2018", "\u2018\u2018", "\u2019", "\u2019\u2019",
+		"\u201a", "\u201a\u201a", "\u201b", "\u201b\u201b")
+)
+
+// posixQuote double-quotes a value for POSIX shells, escaping the characters
+// that stay special inside double quotes. Go's %q is not a substitute: it
+// leaves '$' and backticks live, so eval would expand or execute them.
+func posixQuote(v string) string {
+	return `"` + posixEscaper.Replace(v) + `"`
 }
 
-// fishQuote single-quotes a value for fish. Embedded single quotes are
-// backslash-escaped so the value is taken literally.
+// psQuote single-quotes a value for PowerShell. Single quotes are literal
+// (no interpolation, so a '$' in a token is safe); an embedded single quote
+// is escaped by doubling it. PowerShell also accepts the typographic quotes
+// U+2018-U+201B as delimiters, so those are doubled too.
+func psQuote(v string) string {
+	return "'" + psEscaper.Replace(v) + "'"
+}
+
+// fishQuote single-quotes a value for fish. Backslash and single quote are
+// the only special characters there; both are backslash-escaped.
 func fishQuote(v string) string {
-	return "'" + strings.ReplaceAll(v, "'", "\\'") + "'"
+	return "'" + fishEscaper.Replace(v) + "'"
 }

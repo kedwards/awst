@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Exported credential values can no longer execute shell code.** The output
+  of `awst login --export`, `awst creds store`, and `awst creds use` is
+  eval'd, but `$` and backticks were left unescaped for POSIX shells, so a
+  profile name or stored value containing `$(...)` ran as a command. Fish
+  (backslashes) and PowerShell (typographic quotes) had similar gaps. Values
+  are now quoted literally for all three shells.
+
 ## [3.16.2] - 2026-12-21
 
 ### Fixed

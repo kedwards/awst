@@ -1,6 +1,7 @@
 package creds
 
 import (
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -60,6 +61,48 @@ func TestFormatExports_PowerShellEscapesSingleQuote(t *testing.T) {
 	}, ShellPowerShell)
 
 	require.Contains(t, out, `$env:AWS_SECRET_ACCESS_KEY = 'ab''cd'`+"\n")
+}
+
+// The output is eval'd, so a value must reach the environment verbatim and
+// never be expanded or executed. Checked against a real sh.
+func TestFormatExports_PosixValuesSurviveEval(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("sh not on PATH")
+	}
+	for name, value := range map[string]string{
+		"command substitution": `a$(echo RAN)b`,
+		"backticks":            "a`echo RAN`b",
+		"variable":             `a${HOME}b$HOME`,
+		"double quote":         `a"; echo RAN; "b`,
+		"backslash":            `a\b\$(echo RAN)\`,
+		"single quote":         `a'b`,
+		"newline and tab":      "a\nb\tc",
+		"non-ascii":            "caf\u00e9\u200b",
+	} {
+		t.Run(name, func(t *testing.T) {
+			exports := FormatExports(value, Credentials{SecretAccessKey: value}, ShellPosix)
+			script := `eval "$1"; printf '%s|%s' "$AWS_PROFILE" "$AWS_SECRET_ACCESS_KEY"`
+			out, err := exec.Command(sh, "-c", script, "sh", exports).CombinedOutput()
+			require.NoError(t, err, string(out))
+			require.Equal(t, value+"|"+value, string(out))
+		})
+	}
+}
+
+func TestFormatExports_FishEscapesBackslashAndQuote(t *testing.T) {
+	// An unescaped backslash would escape the quote's own escape, closing the
+	// string and running what follows.
+	out := FormatExports(`a\'; echo RAN; '`, Credentials{}, ShellFish)
+	require.Contains(t, out, `set -gx AWS_PROFILE 'a\\\'; echo RAN; \''`+"\n")
+}
+
+func TestFormatExports_PowerShellEscapesTypographicQuotes(t *testing.T) {
+	// PowerShell accepts U+2018-U+201B as single-quote delimiters.
+	for _, q := range []string{"\u2018", "\u2019", "\u201a", "\u201b"} {
+		out := FormatExports("a"+q+"b", Credentials{}, ShellPowerShell)
+		require.Contains(t, out, "$env:AWS_PROFILE = 'a"+q+q+"b'\n")
+	}
 }
 
 func TestFormatExports_PreservesEqualsInTokens(t *testing.T) {
